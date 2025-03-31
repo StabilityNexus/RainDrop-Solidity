@@ -18,6 +18,9 @@ contract RainDrop is ERC20 {
     event Stake(address indexed staker, uint256 amount);
     event Unstake(address indexed unstaker, uint256 amount);
     event Transfer(address indexed from, address indexed to, uint256 amount);
+    event Drop(address indexed dropper, uint256 amount, address token, uint256 deadline);
+    event Claim(address indexed claimer, uint256 dropId, uint256 amount);
+    event Recover(address indexed recoverer, uint256 dropId, uint256 amount);
 
     struct Drop {
         address token; // token dropped
@@ -55,6 +58,7 @@ contract RainDrop is ERC20 {
     function transfer(address to, uint256 value) public override returns (bool) {
         stakerCounterstamp[to] = dropCounter;
         super.transfer(to, value);
+        emit Transfer(msg.sender, to, value);
         return true;
     }
 
@@ -66,6 +70,7 @@ contract RainDrop is ERC20 {
         IERC20(token).safeTransferFrom(msg.sender, address(this), amountAfterFees);
         Drop memory d = Drop(token, amountAfterFees, amountAfterFees, coin.balanceOf(address(this)), deadline, msg.sender);
         drops[dropCounter] = d;
+        emit Drop(msg.sender, amount, token, deadline);
     }
 
     function claim(uint256 dropId) external {
@@ -74,13 +79,17 @@ contract RainDrop is ERC20 {
         uint256 amount = d.amount * balanceOf(msg.sender) / d.balanceStaked;
         d.amountRemaining -= amount;
         IERC20(d.token).transfer(msg.sender, amount);
+        emit Claim(msg.sender, dropId, amount);
     }
 
     function recover(uint256 dropId) external {
         Drop d = drops(dropId);
         require(d.recoverer == msg.sender, "Recoverer unauthorized");
         require(d.deadline < block.timestamp, "Recovery only authorized after deadline");
-        IERC20(d.token).transfer(msg.sender, d.amountRemaining);
+        uint256 amount = d.amountRemaining;
+        d.amountRemaining = 0;
+        IERC20(d.token).transfer(msg.sender, amount);
+        emit Recover(msg.sender, dropId, amount);
     }
 
     function feeAmounts(uint256 amount) public view returns (uint256 treasuryAmount, uint256 vaultCreatorAmount) {
