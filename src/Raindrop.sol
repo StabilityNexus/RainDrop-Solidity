@@ -19,12 +19,7 @@ contract RainDrop is ERC20 {
     event Stake(address indexed staker, uint256 amount);
     event Unstake(address indexed unstaker, uint256 amount);
     event TransferEvent(address indexed from, address indexed to, uint256 amount);
-    event DropEvent(
-        address indexed dropper,
-        uint256 amount,
-        address token,
-        uint256 deadline
-    );
+    event DropEvent(address indexed dropper, uint256 amount, address token, uint256 deadline);
     event Claim(address indexed claimer, uint256 dropId, uint256 amount);
     event Recover(address indexed recoverer, uint256 dropId, uint256 amount);
 
@@ -72,21 +67,14 @@ contract RainDrop is ERC20 {
         emit Unstake(msg.sender, amount);
     }
 
-    function transfer(
-        address to,
-        uint256 amount
-    ) public override returns (bool) {
+    function transfer(address to, uint256 amount) public override returns (bool) {
         stakerCounterstamp[to] = dropCounter;
         bool success = super.transfer(to, amount);
         emit TransferEvent(msg.sender, to, amount);
         return success;
     }
 
-    function transferFrom(
-        address from,
-        address to,
-        uint256 amount
-    ) public override returns (bool) {
+    function transferFrom(address from, address to, uint256 amount) public override returns (bool) {
         stakerCounterstamp[to] = dropCounter;
         bool success = super.transferFrom(from, to, amount);
         emit TransferEvent(msg.sender, to, amount);
@@ -97,30 +85,19 @@ contract RainDrop is ERC20 {
         require(amount > 0, "Amount must be >0");
         require(deadline > block.timestamp, "Deadline must be in the future");
         IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
-        (uint256 treasuryAmount, uint256 vaultCreatorAmount) = feeAmounts(
-            amount
-        );
+        (uint256 treasuryAmount, uint256 vaultCreatorAmount) = feeAmounts(amount);
         uint256 amountAfterFees = amount - treasuryAmount - vaultCreatorAmount;
         IERC20(token).safeTransfer(treasury, treasuryAmount);
         IERC20(token).safeTransfer(vaultCreator, vaultCreatorAmount);
-        drops[dropCounter] = Drop(
-            token,
-            amountAfterFees,
-            amountAfterFees,
-            coin.balanceOf(address(this)),
-            deadline,
-            msg.sender
-        );
+        drops[dropCounter] =
+            Drop(token, amountAfterFees, amountAfterFees, coin.balanceOf(address(this)), deadline, msg.sender);
         dropCounter++;
         emit DropEvent(msg.sender, amount, token, deadline);
     }
 
     function claim(uint256 dropId) external {
         require(dropId < dropCounter, "Invalid dropId");
-        require(
-            stakerCounterstamp[msg.sender] <= dropId,
-            "Staker not eligible to claim this drop"
-        );
+        require(stakerCounterstamp[msg.sender] <= dropId, "Staker not eligible to claim this drop");
         Drop storage d = drops[dropId];
         uint256 amount = (d.amount * balanceOf(msg.sender)) / d.balanceStaked;
         d.amountRemaining -= amount;
@@ -132,34 +109,27 @@ contract RainDrop is ERC20 {
         require(dropId < dropCounter, "Invalid dropId");
         Drop storage d = drops[dropId];
         require(d.recoverer == msg.sender, "Recoverer unauthorized");
-        require(
-            block.timestamp > d.deadline,
-            "Recovery only authorized after deadline"
-        );
+        require(block.timestamp > d.deadline, "Recovery only authorized after deadline");
         uint256 amount = d.amountRemaining;
         d.amountRemaining = 0;
         IERC20(d.token).transfer(msg.sender, amount);
         emit Recover(msg.sender, dropId, amount);
     }
 
-    function feeAmounts(
-        uint256 amount
-    ) public view returns (uint256 treasuryAmount, uint256 vaultCreatorAmount) {
+    function feeAmounts(uint256 amount) public view returns (uint256 treasuryAmount, uint256 vaultCreatorAmount) {
         uint256 totalFee = _feeAmount(amount, treasuryFee + vaultCreatorFee);
         treasuryAmount = _feeAmount(amount, treasuryFee);
         vaultCreatorAmount = totalFee - treasuryAmount;
     }
 
-    function _feeAmount(
-        uint256 amount,
-        uint256 feeNumerator
-    ) internal pure returns (uint256) {
+    function _feeAmount(uint256 amount, uint256 feeNumerator) internal pure returns (uint256) {
         return divUp((amount * feeNumerator), DENOMINATOR);
     }
 
     function divUp(uint256 a, uint256 b) internal pure returns (uint256) {
         return (a + b - 1) / b;
     } // Rounding up division. (For example, `divUp(5, 2) = 3`.)
+
     function max(uint256 a, uint256 b) internal pure returns (uint256) {
         return (a > b) ? a : b;
     }

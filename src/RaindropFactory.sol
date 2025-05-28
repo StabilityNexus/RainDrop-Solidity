@@ -18,13 +18,9 @@ contract RainDropFactory is Ownable {
     mapping(address => address[]) public creatorToVaults;
     uint256 public vaultId;
 
-    event VaultCreated(
-        address indexed vaultAddress,
-        address indexed creator,
-        address indexed coin
-    );
+    event VaultCreated(address indexed vaultAddress, address indexed creator, address indexed coin);
 
-    constructor(address _initialOwner) Ownable(_initialOwner) { }
+    constructor(address _initialOwner) Ownable(_initialOwner) {}
 
     function createVault(
         string memory name,
@@ -35,23 +31,10 @@ contract RainDropFactory is Ownable {
         uint256 _vaultCreatorFee,
         uint256 _treasuryFee
     ) external returns (address) {
-        RainDrop newVault = new RainDrop(
-            name,
-            symbol,
-            _coin,
-            _vaultCreator,
-            _treasury,
-            _vaultCreatorFee,
-            _treasuryFee
-        );
+        RainDrop newVault = new RainDrop(name, symbol, _coin, _vaultCreator, _treasury, _vaultCreatorFee, _treasuryFee);
 
         vaultId++;
-        vaults[vaultId] = Vault({
-            vaultAddress: address(newVault),
-            name: name,
-            coin: _coin,
-            symbol: symbol
-        });
+        vaults[vaultId] = Vault({vaultAddress: address(newVault), name: name, coin: _coin, symbol: symbol});
 
         creatorToVaults[msg.sender].push(address(newVault));
         emit VaultCreated(address(newVault), msg.sender, _coin);
