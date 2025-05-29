@@ -18,8 +18,8 @@ contract RainDrop is ERC20 {
 
     event Stake(address indexed staker, uint256 amount);
     event Unstake(address indexed unstaker, uint256 amount);
-    event TransferEvent(address indexed from, address indexed to, uint256 amount);
-    event DropEvent(address indexed dropper, uint256 amount, address token, uint256 deadline);
+    event TransferE(address indexed from, address indexed to, uint256 amount);
+    event DropE(address indexed dropper, uint256 amount, address token, uint256 deadline);
     event Claim(address indexed claimer, uint256 dropId, uint256 amount);
     event Recover(address indexed recoverer, uint256 dropId, uint256 amount);
 
@@ -45,11 +45,8 @@ contract RainDrop is ERC20 {
         uint256 _vaultCreatorFee,
         uint256 _treasuryFee
     ) ERC20(name, symbol) {
-        coin = IERC20(_coin);
-        vaultCreator = _vaultCreator;
-        treasury = _treasury;
-        vaultCreatorFee = _vaultCreatorFee;
-        treasuryFee = max(max(_treasuryFee, 300), divUp(_vaultCreatorFee, 10)); // treasuryFee is max of 0.3%, 10% of other fees or _treasuryFee
+        coin = IERC20(_coin); vaultCreator = _vaultCreator; treasury = _treasury;
+        vaultCreatorFee = _vaultCreatorFee; treasuryFee = max(max(_treasuryFee, 300), divUp(_vaultCreatorFee, 10)); // treasuryFee is max of 0.3%, 10% of other fees or _treasuryFee
     }
 
     function stake(uint256 amount) external {
@@ -70,14 +67,14 @@ contract RainDrop is ERC20 {
     function transfer(address to, uint256 amount) public override returns (bool) {
         stakerCounterstamp[to] = dropCounter;
         bool success = super.transfer(to, amount);
-        emit TransferEvent(msg.sender, to, amount);
+        emit TransferE(msg.sender, to, amount);
         return success;
     }
 
     function transferFrom(address from, address to, uint256 amount) public override returns (bool) {
         stakerCounterstamp[to] = dropCounter;
         bool success = super.transferFrom(from, to, amount);
-        emit TransferEvent(msg.sender, to, amount);
+        emit TransferE(msg.sender, to, amount);
         return success;
     }
 
@@ -89,10 +86,9 @@ contract RainDrop is ERC20 {
         uint256 amountAfterFees = amount - treasuryAmount - vaultCreatorAmount;
         IERC20(token).safeTransfer(treasury, treasuryAmount);
         IERC20(token).safeTransfer(vaultCreator, vaultCreatorAmount);
-        drops[dropCounter] =
-            Drop(token, amountAfterFees, amountAfterFees, coin.balanceOf(address(this)), deadline, msg.sender);
+        drops[dropCounter] = Drop(token, amountAfterFees, amountAfterFees, coin.balanceOf(address(this)), deadline, msg.sender);
         dropCounter++;
-        emit DropEvent(msg.sender, amount, token, deadline);
+        emit DropE(msg.sender, amount, token, deadline);
     }
 
     function claim(uint256 dropId) external {
@@ -126,11 +122,6 @@ contract RainDrop is ERC20 {
         return divUp((amount * feeNumerator), DENOMINATOR);
     }
 
-    function divUp(uint256 a, uint256 b) internal pure returns (uint256) {
-        return (a + b - 1) / b;
-    } // Rounding up division. (For example, `divUp(5, 2) = 3`.)
-
-    function max(uint256 a, uint256 b) internal pure returns (uint256) {
-        return (a > b) ? a : b;
-    }
+    function divUp(uint256 a, uint256 b) internal pure returns (uint256) { return (a + b - 1) / b; } // Rounding up division. (For example, `divUp(5, 2) = 3`.)
+    function max(uint256 a, uint256 b) internal pure returns (uint256) { return (a > b) ? a : b; }
 }
