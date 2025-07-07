@@ -35,6 +35,7 @@ contract RainDrop is ERC20 {
     uint256 public dropCounter = 0;
     mapping(uint256 => Drop) public drops;
     mapping(address => uint256) public stakerCounterstamp; // records the dropCounter at the moment when the staker staked.
+    mapping(uint256 => mapping(address => bool)) public hasClaimed;
 
     constructor(
         string memory name,
@@ -94,9 +95,13 @@ contract RainDrop is ERC20 {
     function claim(uint256 dropId) external {
         require(dropId < dropCounter, "Invalid dropId");
         require(stakerCounterstamp[msg.sender] <= dropId, "Staker not eligible to claim this drop");
+        require(!hasClaimed[dropId][msg.sender], "Already claimed this drop");
+        
         Drop storage d = drops[dropId];
         uint256 amount = (d.amount * balanceOf(msg.sender)) / d.balanceStaked;
         d.amountRemaining -= amount;
+        hasClaimed[dropId][msg.sender] = true;
+        
         IERC20(d.token).transfer(msg.sender, amount);
         emit Claim(msg.sender, dropId, amount);
     }
@@ -110,6 +115,19 @@ contract RainDrop is ERC20 {
         d.amountRemaining = 0;
         IERC20(d.token).transfer(msg.sender, amount);
         emit Recover(msg.sender, dropId, amount);
+    }
+
+
+
+    function claimable(uint256 dropId, address user) external view returns (uint256) {
+        if (dropId >= dropCounter || stakerCounterstamp[user] > dropId || hasClaimed[dropId][user]) {
+            return 0;
+        }
+        Drop storage d = drops[dropId];
+        uint256 userBalance = balanceOf(user);
+        if (userBalance == 0 || d.balanceStaked == 0) return 0;
+        uint256 amount = (d.amount * userBalance) / d.balanceStaked;
+        return amount > d.amountRemaining ? d.amountRemaining : amount;
     }
 
     function feeAmounts(uint256 amount) public view returns (uint256 treasuryAmount, uint256 vaultCreatorAmount) {
