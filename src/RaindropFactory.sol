@@ -125,7 +125,6 @@ contract RainDropFactory is Ownable {
         return v;
     }
 
-    function _checkIndices(uint256 start, uint256 end) internal pure { 
-        if (start > end) revert RainDropFactory_InvalidIndex(); 
-    }
+    function getUserVaultHistoryLength(address user) external view returns (uint256) {  return userVaultHistory[user].length; }
+    function _checkIndices(uint256 start, uint256 end) internal pure {  if (start > end) revert RainDropFactory_InvalidIndex(); }
 }

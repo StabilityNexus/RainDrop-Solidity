@@ -108,9 +108,12 @@ contract RainDropFactoryTest is Test {
         
         assertTrue(factory.hasUserInteracted(user1, vaultAddress));
         
-        address[] memory userHistory = factory.userVaultHistory(user1);
-        assertEq(userHistory.length, 1);
-        assertEq(userHistory[0], vaultAddress);
+        uint256 historyLength = factory.getUserVaultHistoryLength(user1);
+        assertEq(historyLength, 1);
+        if (historyLength > 0) {
+            address[] memory userHistory = factory.getUserVaultHistorySlice(user1, 0, historyLength - 1);
+            assertEq(userHistory[0], vaultAddress);
+        }
         
         vm.stopPrank();
     }
@@ -160,8 +163,8 @@ contract RainDropFactoryTest is Test {
         factory.addInteraction(user1, vaultAddress);
         factory.addInteraction(user1, vaultAddress); // Should not add duplicate
         
-        address[] memory userHistory = factory.userVaultHistory(user1);
-        assertEq(userHistory.length, 1); // Should still be 1
+        uint256 historyLength = factory.getUserVaultHistoryLength(user1);
+        assertEq(historyLength, 1); // Should still be 1
         vm.stopPrank();
     }
     
@@ -182,8 +185,8 @@ contract RainDropFactoryTest is Test {
         
         assertFalse(factory.hasUserInteracted(user1, vaultAddress));
         
-        address[] memory userHistory = factory.userVaultHistory(user1);
-        assertEq(userHistory.length, 0);
+        uint256 historyLength = factory.getUserVaultHistoryLength(user1);
+        assertEq(historyLength, 0);
         
         vm.stopPrank();
     }
@@ -336,8 +339,8 @@ contract RainDropFactoryTest is Test {
         assertTrue(factory.hasUserInteracted(user2, vault2));
         
         // Verify history lengths
-        assertEq(factory.userVaultHistory(user1).length, 1);
-        assertEq(factory.userVaultHistory(user2).length, 2);
+        assertEq(factory.getUserVaultHistoryLength(user1), 1);
+        assertEq(factory.getUserVaultHistoryLength(user2), 2);
     }
     
     function testRemoveInteractionFromMiddle() public {
@@ -360,18 +363,21 @@ contract RainDropFactoryTest is Test {
         // Verify removal
         assertFalse(factory.hasUserInteracted(user1, vault2));
         
-        address[] memory userHistory = factory.userVaultHistory(user1);
-        assertEq(userHistory.length, 2);
+        uint256 historyLength = factory.getUserVaultHistoryLength(user1);
+        assertEq(historyLength, 2);
         
         // The order might change due to swap-and-pop removal
-        bool hasVault1 = false;
-        bool hasVault3 = false;
-        for (uint i = 0; i < userHistory.length; i++) {
-            if (userHistory[i] == vault1) hasVault1 = true;
-            if (userHistory[i] == vault3) hasVault3 = true;
+        if (historyLength > 0) {
+            address[] memory userHistory = factory.getUserVaultHistorySlice(user1, 0, historyLength - 1);
+            bool hasVault1 = false;
+            bool hasVault3 = false;
+            for (uint i = 0; i < userHistory.length; i++) {
+                if (userHistory[i] == vault1) hasVault1 = true;
+                if (userHistory[i] == vault3) hasVault3 = true;
+            }
+            assertTrue(hasVault1);
+            assertTrue(hasVault3);
         }
-        assertTrue(hasVault1);
-        assertTrue(hasVault3);
         
         vm.stopPrank();
     }
