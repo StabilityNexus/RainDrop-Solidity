@@ -42,7 +42,7 @@ contract RainDropFactoryTest is Test {
     function testCreateVault() public {
         vm.startPrank(creator1);
         
-        vm.expectEmit(true, true, true, false);
+        vm.expectEmit(false, true, true, true);
         emit RainDropFactory.VaultCreated(address(0), creator1, address(token1));
         
         address vaultAddress = factory.createVault(
@@ -239,7 +239,7 @@ contract RainDropFactoryTest is Test {
     
     function testGetCreatorVaultsSliceEmpty() public {
         address[] memory slice = factory.getCreatorVaultsSlice(creator1, 0, 0);
-        assertEq(slice.length, 1); // Should return array with one zero address
+        assertEq(slice.length, 0); // Should return empty array when no vaults exist
     }
     
     function testGetCreatorVaultsSliceInvalidIndices() public {

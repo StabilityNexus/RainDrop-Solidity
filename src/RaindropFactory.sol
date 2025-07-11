@@ -82,7 +82,8 @@ contract RainDropFactory is Ownable {
 
     function getCreatorVaultsSlice(address creator, uint256 start, uint256 end) external view returns (address[] memory) {
         address[] storage creatorVaults = creatorToVaults[creator];
-        if (end >= creatorVaults.length) end = creatorVaults.length > 0 ? creatorVaults.length - 1 : 0;
+        if (creatorVaults.length == 0) return new address[](0);
+        if (end >= creatorVaults.length) end = creatorVaults.length - 1;
         _checkIndices(start, end);
         uint256 len = end - start + 1;
         address[] memory slice = new address[](len);
@@ -94,8 +95,9 @@ contract RainDropFactory is Ownable {
 
     function getUserVaultHistorySlice(address user, uint256 start, uint256 end) external view returns (address[] memory) {
         address[] storage userVaults = userVaultHistory[user];
+        if (userVaults.length == 0) return new address[](0);
         _checkIndices(start, end);
-        if (end >= userVaults.length) end = userVaults.length > 0 ? userVaults.length - 1 : 0;
+        if (end >= userVaults.length) end = userVaults.length - 1;
         uint256 len = end - start + 1;
         address[] memory slice = new address[](len);
         for (uint256 i = 0; i < len; i++) {
