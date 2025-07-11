@@ -82,12 +82,13 @@ contract RainDrop is ERC20 {
     function drop(uint256 amount, address token, uint256 deadline) external {
         require(amount > 0, "Amount must be >0");
         require(deadline > block.timestamp, "Deadline must be in the future");
+        uint256 balanceStaked = coin.balanceOf(address(this));
         IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
         (uint256 treasuryAmount, uint256 vaultCreatorAmount) = feeAmounts(amount);
         uint256 amountAfterFees = amount - treasuryAmount - vaultCreatorAmount;
         IERC20(token).safeTransfer(treasury, treasuryAmount);
         IERC20(token).safeTransfer(vaultCreator, vaultCreatorAmount);
-        drops[dropCounter] = Drop(token, amountAfterFees, amountAfterFees, coin.balanceOf(address(this)), deadline, msg.sender);
+        drops[dropCounter] = Drop(token, amountAfterFees, amountAfterFees, balanceStaked, deadline, msg.sender);
         dropCounter++;
         emit DropE(msg.sender, amount, token, deadline);
     }
