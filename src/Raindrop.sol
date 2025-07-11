@@ -10,7 +10,7 @@ contract RainDrop is ERC20 {
 
     IERC20 public immutable coin; // the token that users stake
     address public immutable vaultCreator;
-    address public immutable treasury;
+    address public immutable treasury = 0xcE42288EDeE20b90d35ad33E41142A660a3A8Dd6;
 
     uint256 public immutable vaultCreatorFee; // Numerator for fee that is sent to the vault creator
     uint256 public immutable treasuryFee; // Numerator for fee that is sent to the treasury
@@ -42,11 +42,10 @@ contract RainDrop is ERC20 {
         string memory symbol,
         address _coin,
         address _vaultCreator,
-        address _treasury,
         uint256 _vaultCreatorFee,
         uint256 _treasuryFee
     ) ERC20(name, symbol) {
-        coin = IERC20(_coin); vaultCreator = _vaultCreator; treasury = _treasury;
+        coin = IERC20(_coin); vaultCreator = _vaultCreator;
         vaultCreatorFee = _vaultCreatorFee; treasuryFee = max(max(_treasuryFee, 300), divUp(_vaultCreatorFee, 10)); // treasuryFee is max of 0.3%, 10% of other fees or _treasuryFee
     }
 
