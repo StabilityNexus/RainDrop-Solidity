@@ -19,16 +19,17 @@ contract RainDrop is ERC20 {
     event Stake(address indexed staker, uint256 amount);
     event Unstake(address indexed unstaker, uint256 amount);
     event TransferE(address indexed from, address indexed to, uint256 amount);
-    event DropE(address indexed dropper, uint256 amount, address token, uint256 deadline);
+    event DropE(address indexed dropper, uint256 amount, address token, uint256 deadlineDateMidnight, uint256 deadlineTimeSeconds);
     event Claim(address indexed claimer, uint256 dropId, uint256 amount);
     event Recover(address indexed recoverer, uint256 dropId, uint256 amount);
 
     struct Drop {
-        address token; // token dropped
-        uint256 amount; // total amount dropped
+        address token; 
+        uint256 amount; 
         uint256 amountRemaining; // amount that has not been claimed yet
         uint256 balanceStaked; // total amount of coin staked at the moment of the drop
-        uint256 deadline; // timestamp of the block after which recovering the Drop is allowed
+        uint256 deadlineDateMidnight; // timestamp of the block after which recovering the Drop is allowed
+        uint256 deadlineTimeSeconds; // seconds since midnight (0..86399)
         address recoverer; // address that is allowed to recover the drop after the deadline
     }
 
@@ -78,19 +79,6 @@ contract RainDrop is ERC20 {
         return success;
     }
 
-    function drop(uint256 amount, address token, uint256 deadline) external {
-        require(amount > 0, "Amount must be >0");
-        require(deadline > block.timestamp, "Deadline must be in the future");
-        IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
-        (uint256 treasuryAmount, uint256 vaultCreatorAmount) = feeAmounts(amount);
-        uint256 amountAfterFees = amount - treasuryAmount - vaultCreatorAmount;
-        IERC20(token).safeTransfer(treasury, treasuryAmount);
-        IERC20(token).safeTransfer(vaultCreator, vaultCreatorAmount);
-        drops[dropCounter] = Drop(token, amountAfterFees, amountAfterFees, totalSupply(), deadline, msg.sender);
-        dropCounter++;
-        emit DropE(msg.sender, amount, token, deadline);
-    }
-
     function claim(uint256 dropId) external {
         require(dropId < dropCounter, "Invalid dropId");
         require(stakerCounterstamp[msg.sender] <= dropId, "Staker not eligible to claim this drop");
@@ -105,14 +93,34 @@ contract RainDrop is ERC20 {
         emit Claim(msg.sender, dropId, amount);
     }
 
+    function drop(uint256 amount, address token, uint256 deadlineDateMidnight, uint256 deadlineTimeSeconds) external {
+        require(amount > 0, "Amount must be >0");
+        require(deadlineTimeSeconds < 86400, "Invalid time");
+        uint256 dateMidnight = deadlineDateMidnight - (deadlineDateMidnight % 1 days);
+        uint256 deadline = dateMidnight + deadlineTimeSeconds;
+        require(deadline > block.timestamp, "Deadline must be in the future");
+
+        uint256 stakedBalance = totalSupply(); // Use totalSupply() which represents actual staked tokens
+        IERC20(token).safeTransferFrom(msg.sender, address(this), amount);
+        (uint256 treasuryAmount, uint256 vaultCreatorAmount) = feeAmounts(amount);
+        uint256 amountAfterFees = amount - treasuryAmount - vaultCreatorAmount;
+        IERC20(token).safeTransfer(treasury, treasuryAmount);
+        IERC20(token).safeTransfer(vaultCreator, vaultCreatorAmount);
+
+        drops[dropCounter] = Drop(token, amountAfterFees, amountAfterFees, stakedBalance, deadlineDateMidnight, deadlineTimeSeconds, msg.sender);
+        dropCounter++;
+        emit DropE(msg.sender, amount, token, deadlineDateMidnight, deadlineTimeSeconds);
+    }
+
     function recover(uint256 dropId) external {
         require(dropId < dropCounter, "Invalid dropId");
         Drop storage d = drops[dropId];
         require(d.recoverer == msg.sender, "Recoverer unauthorized");
-        require(block.timestamp > d.deadline, "Recovery only authorized after deadline");
+        uint256 deadline = d.deadlineDateMidnight + d.deadlineTimeSeconds;
+        require(block.timestamp > deadline, "Recovery only authorized after deadline");
         uint256 amount = d.amountRemaining;
         d.amountRemaining = 0;
-        IERC20(d.token).transfer(msg.sender, amount);
+        IERC20(d.token).safeTransfer(msg.sender, amount);
         emit Recover(msg.sender, dropId, amount);
     }
 

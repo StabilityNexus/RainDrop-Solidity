@@ -135,7 +135,10 @@ contract RainDropTest is Test {
         // Simulate a drop to increase counter
         vm.startPrank(user2);
         rewardToken.approve(address(rainDrop), 1000e18);
-        rainDrop.drop(1000e18, address(rewardToken), block.timestamp + 1000);
+        uint256 futureTime = block.timestamp + 1000;
+        uint256 dateMidnight = futureTime - (futureTime % 1 days);
+        uint256 timeSeconds = futureTime - dateMidnight;
+        rainDrop.drop(1000e18, address(rewardToken), dateMidnight, timeSeconds);
         vm.stopPrank();
         
         // Transfer from user1 to user2
@@ -165,12 +168,16 @@ contract RainDropTest is Test {
         vm.startPrank(user2);
         rewardToken.approve(address(rainDrop), dropAmount);
         
+        uint256 futureTime = block.timestamp + 1000;
+        uint256 dateMidnight = futureTime - (futureTime % 1 days);
+        uint256 timeSeconds = futureTime - dateMidnight;
+        
         vm.expectEmit(true, false, false, true);
-        emit RainDrop.DropE(user2, dropAmount, address(rewardToken), block.timestamp + 1000);
+        emit RainDrop.DropE(user2, dropAmount, address(rewardToken), dateMidnight, timeSeconds);
         
-        rainDrop.drop(dropAmount, address(rewardToken), block.timestamp + 1000);
+        rainDrop.drop(dropAmount, address(rewardToken), dateMidnight, timeSeconds);
         
-        (address token, uint256 amount, uint256 amountRemaining, uint256 balanceStaked, uint256 deadline, address recoverer) = rainDrop.drops(0);
+        (address token, uint256 amount, uint256 amountRemaining, uint256 balanceStaked, uint256 deadlineDateMidnight, uint256 deadlineTimeSeconds, address recoverer) = rainDrop.drops(0);
         
         assertEq(token, address(rewardToken));
         assertEq(balanceStaked, stakeAmount);
@@ -190,7 +197,10 @@ contract RainDropTest is Test {
         rewardToken.approve(address(rainDrop), 1000e18);
         
         vm.expectRevert("Amount must be >0");
-        rainDrop.drop(0, address(rewardToken), block.timestamp + 1000);
+        uint256 futureTime = block.timestamp + 1000;
+        uint256 dateMidnight = futureTime - (futureTime % 1 days);
+        uint256 timeSeconds = futureTime - dateMidnight;
+        rainDrop.drop(0, address(rewardToken), dateMidnight, timeSeconds);
         vm.stopPrank();
     }
     
@@ -199,7 +209,7 @@ contract RainDropTest is Test {
         rewardToken.approve(address(rainDrop), 1000e18);
         
         vm.expectRevert("Deadline must be in the future");
-        rainDrop.drop(1000e18, address(rewardToken), block.timestamp);
+        rainDrop.drop(1000e18, address(rewardToken), block.timestamp, 0);
         vm.stopPrank();
     }
     
@@ -216,7 +226,10 @@ contract RainDropTest is Test {
         // User2 makes a drop
         vm.startPrank(user2);
         rewardToken.approve(address(rainDrop), dropAmount);
-        rainDrop.drop(dropAmount, address(rewardToken), block.timestamp + 1000);
+        uint256 futureTime = block.timestamp + 1000;
+        uint256 dateMidnight = futureTime - (futureTime % 1 days);
+        uint256 timeSeconds = futureTime - dateMidnight;
+        rainDrop.drop(dropAmount, address(rewardToken), dateMidnight, timeSeconds);
         vm.stopPrank();
         
         // User1 claims
@@ -253,7 +266,10 @@ contract RainDropTest is Test {
         
         vm.startPrank(user2);
         rewardToken.approve(address(rainDrop), dropAmount);
-        rainDrop.drop(dropAmount, address(rewardToken), block.timestamp + 1000);
+        uint256 futureTime = block.timestamp + 1000;
+        uint256 dateMidnight = futureTime - (futureTime % 1 days);
+        uint256 timeSeconds = futureTime - dateMidnight;
+        rainDrop.drop(dropAmount, address(rewardToken), dateMidnight, timeSeconds);
         vm.stopPrank();
         
         // First claim
@@ -273,7 +289,9 @@ contract RainDropTest is Test {
         // User1 makes a drop
         vm.startPrank(user1);
         rewardToken.approve(address(rainDrop), dropAmount);
-        rainDrop.drop(dropAmount, address(rewardToken), deadline);
+        uint256 dateMidnight = deadline - (deadline % 1 days);
+        uint256 timeSeconds = deadline - dateMidnight;
+        rainDrop.drop(dropAmount, address(rewardToken), dateMidnight, timeSeconds);
         vm.stopPrank();
         
         // Fast forward past deadline
@@ -281,14 +299,14 @@ contract RainDropTest is Test {
         
         // User1 recovers
         vm.startPrank(user1);
-        (, , uint256 amountRemaining, , ,) = rainDrop.drops(0);
+        (, , uint256 amountRemaining, , , ,) = rainDrop.drops(0);
         
         vm.expectEmit(true, false, false, true);
         emit RainDrop.Recover(user1, 0, amountRemaining);
         
         rainDrop.recover(0);
         
-        (, , uint256 newAmountRemaining, , ,) = rainDrop.drops(0);
+        (, , uint256 newAmountRemaining, , , ,) = rainDrop.drops(0);
         assertEq(newAmountRemaining, 0);
         vm.stopPrank();
     }
@@ -300,7 +318,9 @@ contract RainDropTest is Test {
         // User1 makes a drop
         vm.startPrank(user1);
         rewardToken.approve(address(rainDrop), dropAmount);
-        rainDrop.drop(dropAmount, address(rewardToken), deadline);
+        uint256 dateMidnight = deadline - (deadline % 1 days);
+        uint256 timeSeconds = deadline - dateMidnight;
+        rainDrop.drop(dropAmount, address(rewardToken), dateMidnight, timeSeconds);
         vm.stopPrank();
         
         // Fast forward past deadline
@@ -320,7 +340,9 @@ contract RainDropTest is Test {
         // User1 makes a drop
         vm.startPrank(user1);
         rewardToken.approve(address(rainDrop), dropAmount);
-        rainDrop.drop(dropAmount, address(rewardToken), deadline);
+        uint256 dateMidnight = deadline - (deadline % 1 days);
+        uint256 timeSeconds = deadline - dateMidnight;
+        rainDrop.drop(dropAmount, address(rewardToken), dateMidnight, timeSeconds);
         vm.stopPrank();
         
         // Try to recover before deadline
@@ -349,7 +371,10 @@ contract RainDropTest is Test {
         // User3 makes a drop
         vm.startPrank(user3);
         rewardToken.approve(address(rainDrop), dropAmount);
-        rainDrop.drop(dropAmount, address(rewardToken), block.timestamp + 1000);
+        uint256 futureTime = block.timestamp + 1000;
+        uint256 dateMidnight = futureTime - (futureTime % 1 days);
+        uint256 timeSeconds = futureTime - dateMidnight;
+        rainDrop.drop(dropAmount, address(rewardToken), dateMidnight, timeSeconds);
         vm.stopPrank();
         
         // Calculate expected claimable amounts
@@ -383,5 +408,44 @@ contract RainDropTest is Test {
     
     function divUp(uint256 a, uint256 b) internal pure returns (uint256) {
         return (a + b - 1) / b;
+    }
+    
+    function testDropSameTokenAsStaked() public {
+        uint256 stakeAmount = 100e18;
+        uint256 dropAmount = 50e18;
+        
+        // User1 stakes tokens
+        vm.startPrank(user1);
+        stakeToken.approve(address(rainDrop), stakeAmount);
+        rainDrop.stake(stakeAmount);
+        vm.stopPrank();
+        
+        // User1 drops the same token type as staked
+        vm.startPrank(user1);
+        stakeToken.mint(user1, dropAmount); // Mint more tokens for dropping
+        stakeToken.approve(address(rainDrop), dropAmount);
+        
+        uint256 futureTime = block.timestamp + 1000;
+        uint256 dateMidnight = futureTime - (futureTime % 1 days);
+        uint256 timeSeconds = futureTime - dateMidnight;
+        rainDrop.drop(dropAmount, address(stakeToken), dateMidnight, timeSeconds);
+        vm.stopPrank();
+        
+        // Calculate expected claimable amount
+        (uint256 treasuryAmount, uint256 vaultCreatorAmount) = rainDrop.feeAmounts(dropAmount);
+        uint256 expectedClaimable = dropAmount - treasuryAmount - vaultCreatorAmount;
+        
+        // User1 should be able to claim the full amount after fees since they're the only staker
+        uint256 claimableAmount = rainDrop.claimable(0, user1);
+        assertEq(claimableAmount, expectedClaimable);
+        
+        // Actually claim and verify
+        vm.startPrank(user1);
+        uint256 balanceBefore = stakeToken.balanceOf(user1);
+        rainDrop.claim(0);
+        uint256 balanceAfter = stakeToken.balanceOf(user1);
+        
+        assertEq(balanceAfter - balanceBefore, expectedClaimable);
+        vm.stopPrank();
     }
 } 
