@@ -448,4 +448,73 @@ contract RainDropTest is Test {
         assertEq(balanceAfter - balanceBefore, expectedClaimable);
         vm.stopPrank();
     }
+
+    function _stake(address user, uint256 amount) internal {
+        vm.startPrank(user);
+        stakeToken.approve(address(rainDrop), amount);
+        rainDrop.stake(amount);
+        vm.stopPrank();
+    }
+
+    function _drop(address dropper, uint256 amount) internal {
+        uint256 futureTime = block.timestamp + 30 days;
+        uint256 dateMidnight = futureTime - (futureTime % 1 days);
+        vm.startPrank(dropper);
+        rewardToken.approve(address(rainDrop), amount);
+        rainDrop.drop(amount, address(rewardToken), dateMidnight, futureTime - dateMidnight);
+        vm.stopPrank();
+    }
+
+    // Issue #5: a zero-amount transfer must not take away a staker's unclaimed drops.
+    function testZeroAmountTransferDoesNotResetStamp() public {
+        _stake(user1, 100e18);
+        _stake(user2, 100e18);
+        _drop(user3, 1000e18);
+
+        uint256 claimable1 = rainDrop.claimable(0, user1);
+        uint256 claimable2 = rainDrop.claimable(0, user2);
+        assertGt(claimable1, 0);
+
+        address attacker = makeAddr("attacker"); // holds no vault shares
+        vm.startPrank(attacker);
+        assertTrue(rainDrop.transfer(user1, 0));
+        assertTrue(rainDrop.transferFrom(attacker, user2, 0));
+        vm.stopPrank();
+
+        assertEq(rainDrop.stakerCounterstamp(user1), 0);
+        assertEq(rainDrop.stakerCounterstamp(user2), 0);
+        assertEq(rainDrop.claimable(0, user1), claimable1);
+        assertEq(rainDrop.claimable(0, user2), claimable2);
+
+        vm.prank(user1);
+        rainDrop.claim(0);
+        vm.prank(user2);
+        rainDrop.claim(0);
+        assertEq(rewardToken.balanceOf(user1), 10000e18 + claimable1);
+        assertEq(rewardToken.balanceOf(user2), 10000e18 + claimable2);
+    }
+
+    // Shares moved after a claim must still not be able to claim the same drop again.
+    function testTransferredSharesCannotClaimSameDropTwice() public {
+        address fresh1 = makeAddr("fresh1");
+        address fresh2 = makeAddr("fresh2");
+        _stake(user1, 100e18);
+        _drop(user3, 1000e18);
+
+        vm.startPrank(user1);
+        rainDrop.claim(0);
+        assertTrue(rainDrop.transfer(fresh1, 50e18));
+        rainDrop.approve(user1, 50e18);
+        assertTrue(rainDrop.transferFrom(user1, fresh2, 50e18));
+        vm.stopPrank();
+
+        assertEq(rainDrop.claimable(0, fresh1), 0);
+        assertEq(rainDrop.claimable(0, fresh2), 0);
+        vm.prank(fresh1);
+        vm.expectRevert("Staker not eligible to claim this drop");
+        rainDrop.claim(0);
+        vm.prank(fresh2);
+        vm.expectRevert("Staker not eligible to claim this drop");
+        rainDrop.claim(0);
+    }
 } 
