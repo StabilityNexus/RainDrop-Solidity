@@ -66,14 +66,14 @@ contract RainDrop is ERC20 {
     }
 
     function transfer(address to, uint256 amount) public override returns (bool) {
-        stakerCounterstamp[to] = dropCounter;
+        if (amount > 0) stakerCounterstamp[to] = dropCounter;
         bool success = super.transfer(to, amount);
         emit TransferE(msg.sender, to, amount);
         return success;
     }
 
     function transferFrom(address from, address to, uint256 amount) public override returns (bool) {
-        stakerCounterstamp[to] = dropCounter;
+        if (amount > 0) stakerCounterstamp[to] = dropCounter;
         bool success = super.transferFrom(from, to, amount);
         emit TransferE(msg.sender, to, amount);
         return success;
