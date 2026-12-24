@@ -517,4 +517,41 @@ contract RainDropTest is Test {
         vm.expectRevert("Staker not eligible to claim this drop");
         rainDrop.claim(0);
     }
+
+    // Issue #5: a 1 wei transfer of vault shares must not take away a staker's unclaimed drops either.
+    function testDustTransferDoesNotTakeAwayUnclaimedDrops() public {
+        _stake(user1, 100e18);
+        _stake(user2, 100e18);
+        _drop(user3, 1000e18);
+        uint256 claimable1 = rainDrop.claimable(0, user1);
+
+        address attacker = makeAddr("attacker");
+        stakeToken.mint(attacker, 1);
+        _stake(attacker, 1);
+        vm.prank(attacker);
+        assertTrue(rainDrop.transfer(user1, 1));
+
+        assertEq(rainDrop.claimable(0, user1), claimable1);
+        vm.prank(user1);
+        rainDrop.claim(0);
+        assertEq(rewardToken.balanceOf(user1), 10000e18 + claimable1);
+    }
+
+    // A holder who receives shares that were already claimed with still gets only their own share.
+    function testReceivedSharesDoNotIncreaseClaim() public {
+        _stake(user1, 100e18);
+        _stake(user2, 100e18);
+        _drop(user3, 1000e18);
+        uint256 claimable2 = rainDrop.claimable(0, user2);
+
+        vm.startPrank(user1);
+        rainDrop.claim(0);
+        assertTrue(rainDrop.transfer(user2, 100e18));
+        vm.stopPrank();
+
+        assertEq(rainDrop.claimable(0, user2), claimable2);
+        vm.prank(user2);
+        rainDrop.claim(0);
+        assertEq(rewardToken.balanceOf(user2), 10000e18 + claimable2);
+    }
 } 

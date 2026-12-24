@@ -4,9 +4,12 @@ pragma solidity ^0.8.28;
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/ERC20.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {Checkpoints} from "@openzeppelin/contracts/utils/structs/Checkpoints.sol";
 
 contract RainDrop is ERC20 {
     using SafeERC20 for IERC20;
+    using Checkpoints for Checkpoints.Trace208;
 
     IERC20 public immutable coin; // the token that users stake
     address public immutable vaultCreator;
@@ -35,7 +38,8 @@ contract RainDrop is ERC20 {
 
     uint256 public dropCounter = 0;
     mapping(uint256 => Drop) public drops;
-    mapping(address => uint256) public stakerCounterstamp; // records the dropCounter at the moment when the staker staked.
+    mapping(address => uint256) public stakerCounterstamp; // records the dropCounter at the moment when the staker staked. Informational only: claims use balanceAtDrop.
+    mapping(address => Checkpoints.Trace208) private _balanceCheckpoints; // each holder's balance history, keyed by dropCounter
     mapping(uint256 => mapping(address => bool)) public hasClaimed;
 
     constructor(
@@ -81,11 +85,12 @@ contract RainDrop is ERC20 {
 
     function claim(uint256 dropId) external {
         require(dropId < dropCounter, "Invalid dropId");
-        require(stakerCounterstamp[msg.sender] <= dropId, "Staker not eligible to claim this drop");
+        uint256 balance = balanceAtDrop(dropId, msg.sender);
+        require(balance > 0, "Staker not eligible to claim this drop");
         require(!hasClaimed[dropId][msg.sender], "Already claimed this drop");
         
         Drop storage d = drops[dropId];
-        uint256 amount = (d.amount * balanceOf(msg.sender)) / d.balanceStaked;
+        uint256 amount = (d.amount * balance) / d.balanceStaked;
         d.amountRemaining -= amount;
         hasClaimed[dropId][msg.sender] = true;
         
@@ -125,14 +130,27 @@ contract RainDrop is ERC20 {
     }
 
     function claimable(uint256 dropId, address user) external view returns (uint256) {
-        if (dropId >= dropCounter || stakerCounterstamp[user] > dropId || hasClaimed[dropId][user]) {
+        if (dropId >= dropCounter || hasClaimed[dropId][user]) {
             return 0;
         }
         Drop storage d = drops[dropId];
-        uint256 userBalance = balanceOf(user);
+        uint256 userBalance = balanceAtDrop(dropId, user);
         if (userBalance == 0 || d.balanceStaked == 0) return 0;
         uint256 amount = (d.amount * userBalance) / d.balanceStaked;
         return amount > d.amountRemaining ? d.amountRemaining : amount;
+    }
+
+    /// @notice Balance `user` held when drop `dropId` was made.
+    function balanceAtDrop(uint256 dropId, address user) public view returns (uint256) {
+        return _balanceCheckpoints[user].upperLookupRecent(SafeCast.toUint48(dropId));
+    }
+
+    /// @dev Records each balance change under the current dropCounter, so a drop only counts balances held before it.
+    function _update(address from, address to, uint256 value) internal override {
+        super._update(from, to, value);
+        uint48 key = SafeCast.toUint48(dropCounter);
+        if (from != address(0)) _balanceCheckpoints[from].push(key, SafeCast.toUint208(balanceOf(from)));
+        if (to != address(0)) _balanceCheckpoints[to].push(key, SafeCast.toUint208(balanceOf(to)));
     }
 
     function feeAmounts(uint256 amount) public view returns (uint256 treasuryAmount, uint256 vaultCreatorAmount) {
